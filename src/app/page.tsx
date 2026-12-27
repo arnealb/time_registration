@@ -1,16 +1,24 @@
 import { redirect } from "next/navigation";
+import { Submit } from "@/components/submit";
+import { Notice } from "@/components/ui";
 import { currentEmployee } from "@/lib/auth";
+import { signIn } from "./actions";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const session = await currentEmployee();
   if (session) redirect(session.me.role === "admin" ? "/beheer" : "/klok");
-  const { tik } = await searchParams;
+  const { tik, fout } = await searchParams;
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6">
       <h1>Tijdsregistratie</h1>
-      {tik && <p className="note bg-warn-bg text-warn">Je tik is niet geregistreerd, want deze telefoon is nog niet gekoppeld.</p>}
-      <p>Open op deze telefoon de uitnodigingslink die je van je beheerder kreeg. Daarna blijf je aangemeld.</p>
-      <p className="text-muted">Geen link, of werkt hij niet meer? Vraag je beheerder om een nieuwe.</p>
+      {tik && <p className="note bg-warn-bg text-warn">Je tik is niet geregistreerd, want je bent niet aangemeld. Meld je aan en tik daarna opnieuw.</p>}
+      <Notice error={fout as string} />
+      <form action={signIn} className="flex flex-col gap-4">
+        <label className="field">E-mailadres<input name="email" type="email" required autoComplete="username" /></label>
+        <label className="field">Wachtwoord<input name="password" type="password" required autoComplete="current-password" /></label>
+        <Submit>Aanmelden</Submit>
+      </form>
+      <p className="text-sm text-muted">Nog geen account, of je wachtwoord vergeten? Vraag je beheerder om een uitnodigingslink.</p>
     </main>
   );
 }

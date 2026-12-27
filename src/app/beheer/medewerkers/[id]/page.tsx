@@ -118,13 +118,14 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
         </section>
         <div className="flex flex-col gap-6">
           <section className="panel flex flex-col gap-3">
-            <h2>Toestel koppelen</h2>
+            <h2>{employee.user_id ? "Nieuw wachtwoord" : "Uitnodigen"}</h2>
+            <p className="text-sm text-muted">{employee.user_id ? "Wachtwoord vergeten? Stuur een nieuwe link om er een te kiezen." : `Met de link kiest ${employee.name} zelf een e-mailadres en wachtwoord.`}</p>
             {employee.active ? <InviteButton employeeId={id} /> : <p className="text-muted">Deze medewerker is niet actief.</p>}
             {employee.user_id && (
               <details>
                 <summary>Telefoon kwijt?</summary>
                 <form action={signOutDevices.bind(null, id)} className="flex flex-col gap-3 pt-3">
-                  <p className="text-sm">Dit meldt alle toestellen van {employee.name} af{id === me.id && ", ook dit toestel. Zorg dat een andere beheerder je opnieuw kan uitnodigen"}.</p>
+                  <p className="text-sm">Dit meldt alle toestellen van {employee.name} af en verwijdert de login. Registraties blijven bewaard. Daarna is een nieuwe uitnodiging nodig{id === me.id && ", ook voor jezelf: een andere beheerder moet die dan sturen"}.</p>
                   <Submit className="btn-quiet self-start text-bad">Alle toestellen afmelden</Submit>
                 </form>
               </details>

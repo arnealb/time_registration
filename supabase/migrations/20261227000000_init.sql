@@ -18,7 +18,6 @@ create type public.employee_role as enum ('employee', 'admin');
 create table public.companies (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(trim(name)) > 0),
-  sheet_id text,
   created_at timestamptz not null default now()
 );
 
@@ -103,6 +102,18 @@ create table public.taps (
   used_at timestamptz
 );
 
+-- The boss's own Google Drive. The scope only reaches files this app made.
+create table public.google_connections (
+  company_id uuid primary key references public.companies,
+  refresh_token text not null,
+  account text,
+  folder_id text not null,
+  sheet_id text not null,
+  last_backup_at timestamptz,
+  last_error text,
+  connected_at timestamptz not null default now()
+);
+
 create table public.sheet_outbox (
   event_id uuid primary key references public.events,
   company_id uuid not null references public.companies,
@@ -175,12 +186,18 @@ language sql stable security definer set search_path = '' as $$
     where e.employee_id = p_employee and not e.voided
       and e.occurred_at > now() - interval '16 hours'
       and not exists (select 1 from public.events r where r.replaces_id = e.id)
+  ), shift as (
+    select occurred_at, recorded_at from effective where type = 'start'
+    order by occurred_at desc, recorded_at desc limit 1
+  ), since as (
+    select e.type, e.occurred_at, e.recorded_at from effective e, shift s
+    where (e.occurred_at, e.recorded_at) > (s.occurred_at, s.recorded_at)
   )
+  -- The first stop ends the shift, even when a correction left later break entries.
   select case
-    when not exists (select 1 from effective where type = 'start') then 'off'
-    else coalesce((
-      select case type when 'stop' then 'off' when 'break_start' then 'break' else 'working' end
-      from effective order by occurred_at desc, recorded_at desc limit 1), 'off')
+    when not exists (select 1 from shift) or exists (select 1 from since where type = 'stop') then 'off'
+    when (select type from since order by occurred_at desc, recorded_at desc limit 1) = 'break_start' then 'break'
+    else 'working'
   end
 $$;
 
@@ -308,6 +325,7 @@ alter table public.rosters enable row level security;
 alter table public.events enable row level security;
 alter table public.invites enable row level security;
 alter table public.taps enable row level security;
+alter table public.google_connections enable row level security;
 alter table public.sheet_outbox enable row level security;
 alter table public.reminders enable row level security;
 
@@ -321,7 +339,6 @@ grant execute on all functions in schema public to service_role;
 
 grant select on public.companies, public.stores, public.tags, public.employees,
   public.rosters, public.events to authenticated;
-grant update (sheet_id) on public.companies to authenticated;
 grant insert (company_id, name) on public.stores to authenticated;
 grant insert (store_id, uid) on public.tags to authenticated;
 grant insert (company_id, name, email, role) on public.employees to authenticated;
@@ -336,9 +353,6 @@ grant execute on function public.my_clock_state(), public.clock(uuid, public.eve
 
 create policy company_read on public.companies for select to authenticated
   using (id = (select private.my_company_id()));
-create policy company_admin on public.companies for update to authenticated
-  using (id = (select private.my_admin_company_id()))
-  with check (id = (select private.my_admin_company_id()));
 
 create policy stores_read on public.stores for select to authenticated
   using (company_id = (select private.my_company_id()));

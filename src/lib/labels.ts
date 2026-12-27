@@ -21,6 +21,12 @@ const ERRORS: Record<string, string> = {
   employees_required: "Kies een medewerker.",
   duplicate: "Die bestaat al.",
   invalid_input: "Controleer de ingevulde gegevens.",
+  invite_expired: "Deze uitnodiging werkt niet meer.",
+  email_exists: "Met dit e-mailadres bestaat al een account.",
+  weak_password: "Kies een wachtwoord van minstens 8 tekens.",
+  wrong_login: "E-mailadres of wachtwoord klopt niet.",
+  google_failed: "Verbinden met Google is niet gelukt. Probeer het opnieuw.",
+  google_missing: "De koppeling met Google is nog niet ingesteld op de server.",
   own_account: "Je kunt je eigen beheerdersaccount niet uitschakelen.",
 };
 export const errorText = (code: string | undefined) =>

@@ -1,9 +1,12 @@
 "use server";
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth";
-import { createInvite } from "@/lib/invites";
+import { consentUrl, googleConfigured, revoke } from "@/lib/google";
+import { appUrl, createInvite } from "@/lib/invites";
 import { errorCode, EVENT_TYPES } from "@/lib/labels";
 import { syncSheet } from "@/lib/sheet-sync";
 import type { EventType } from "@/lib/shifts";
@@ -67,7 +70,7 @@ export async function signOutDevices(id: string) {
     const { error: deleteError } = await service.auth.admin.deleteUser(data.user_id);
     if (deleteError) back(path, { fout: "unknown" });
   }
-  back(path, { ok: "Alle toestellen zijn afgemeld. Maak een nieuwe uitnodigingslink om opnieuw te koppelen." });
+  back(path, { ok: "Alle toestellen zijn afgemeld. Stuur een nieuwe uitnodiging." });
 }
 
 export async function saveRoster(id: string, form: FormData) {
@@ -121,12 +124,20 @@ export async function addTag(storeId: string, form: FormData) {
   back("/beheer/winkels", error ? { fout: dbCode(error) } : { ok: "Tag gekoppeld." });
 }
 
-export async function saveSheet(form: FormData) {
-  const { db, me } = await requireAdmin();
-  const input = text(form, "sheet");
-  const id = input.match(/\/d\/([\w-]+)/)?.[1] ?? input;
-  if (id && !/^[\w-]{20,}$/.test(id)) back("/beheer/winkels", { fout: "invalid_input" });
-  const { error } = await db.from("companies").update({ sheet_id: id || null }).eq("id", me.company_id);
-  if (!error && id) syncLater(me.company_id);
-  back("/beheer/winkels", error ? { fout: dbCode(error) } : { ok: "Google Sheet bewaard." });
+export async function connectGoogle() {
+  await requireAdmin();
+  if (!googleConfigured()) back("/beheer/winkels", { fout: "google_missing" });
+  const state = randomBytes(24).toString("base64url");
+  (await cookies()).set("google_state", state, {
+    httpOnly: true, secure: appUrl().startsWith("https:"), sameSite: "lax", maxAge: 600, path: "/beheer/google",
+  });
+  redirect(consentUrl(state));
+}
+
+/** Files already in the boss's Drive stay there. */
+export async function disconnectGoogle() {
+  const { me } = await requireAdmin();
+  const { data, error } = await serviceClient().from("google_connections").delete().eq("company_id", me.company_id).select("refresh_token").maybeSingle();
+  if (data) await revoke(data.refresh_token).catch((cause) => console.error("Google revoke failed:", cause));
+  back("/beheer/winkels", error ? { fout: "unknown" } : { ok: "Google Drive is ontkoppeld." });
 }

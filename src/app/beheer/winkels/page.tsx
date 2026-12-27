@@ -1,24 +1,27 @@
 import type { Metadata } from "next";
+import { CopyLink } from "@/components/copy-link";
 import { Submit } from "@/components/submit";
 import { Notice, Shell } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { googleConfigured } from "@/lib/google";
+import { appUrl } from "@/lib/invites";
 import { serviceClient } from "@/lib/supabase/service";
-import { addStore, addTag, saveSheet } from "../actions";
+import { wallClock } from "@/lib/time";
+import { addStore, addTag, connectGoogle, disconnectGoogle } from "../actions";
 
-export const metadata: Metadata = { title: "Winkels" };
+export const metadata: Metadata = { title: "Instellingen" };
 
 export default async function Stores({ searchParams }: PageProps<"/beheer/winkels">) {
   const { db, me } = await requireAdmin();
   const { fout, ok } = await searchParams;
-  const [{ data: stores }, { data: company }, { count: waiting }] = await Promise.all([
+  const [{ data: stores }, { data: google }, { count: waiting }] = await Promise.all([
     db.from("stores").select("*, tags(*)").order("name"),
-    db.from("companies").select("*").eq("id", me.company_id).single(),
+    serviceClient().from("google_connections").select("account, sheet_id, last_backup_at, last_error").eq("company_id", me.company_id).maybeSingle(),
     serviceClient().from("sheet_outbox").select("*", { count: "exact", head: true }).eq("company_id", me.company_id).is("synced_at", null),
   ]);
   return (
     <Shell name={me.name} admin wide>
-      <h1>Winkels en tags</h1>
+      <h1>Instellingen</h1>
       <Notice error={fout as string} ok={ok as string} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         {stores?.map((s) => (
@@ -33,7 +36,10 @@ export default async function Stores({ searchParams }: PageProps<"/beheer/winkel
               <Submit>Koppelen</Submit>
             </form>
             {process.env.ENABLE_TEST_TAP === "true" && (
-              <p className="note bg-warn-bg text-warn">Testmodus staat aan. <a className="underline" href={`/t/test?winkel=${s.id}`}>Tik simuleren</a></p>
+              <div className="note flex flex-col gap-2 bg-warn-bg text-warn">
+                <p>Testmodus: schrijf deze link op een gewone NFC-tag. Wie de link bewaart, kan ook buiten de winkel klokken. Gebruik voor echt gebruik een NTAG 424 DNA.</p>
+                <CopyLink label="Link voor de tag" link={`${appUrl()}/t/test?winkel=${s.id}`} />
+              </div>
             )}
           </section>
         ))}
@@ -42,17 +48,26 @@ export default async function Stores({ searchParams }: PageProps<"/beheer/winkel
           <label className="field">Naam<input name="name" required maxLength={100} /></label>
           <Submit>Toevoegen</Submit>
         </form>
-        <form action={saveSheet} className="panel flex flex-col gap-3">
-          <h2>Google Sheet</h2>
-          <p className="text-sm text-muted">
-            {googleConfigured()
-              ? `Deel de sheet als bewerker met ${process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL}. Elke registratie komt er als nieuwe rij bij.`
-              : "De koppeling met Google is nog niet ingesteld op de server."}
-          </p>
-          <label className="field">Link van de sheet<input name="sheet" defaultValue={company?.sheet_id ?? ""} autoComplete="off" /></label>
-          <Submit>Bewaren</Submit>
-          {company?.sheet_id && <p className="text-sm text-muted">{waiting ? `${waiting} registraties wachten nog op verzending.` : "Alles is verzonden."}</p>}
-        </form>
+        <section className="panel flex flex-col gap-3">
+          <h2>Google Drive</h2>
+          {google ? (
+            <>
+              <p>Verbonden{google.account && ` met ${google.account}`}. Elke registratie komt in je sheet en elke nacht komt er een back-up bij.</p>
+              <p className="text-sm text-muted">
+                {waiting ? `${waiting} registraties wachten nog op verzending. ` : "Alle registraties zijn verzonden. "}
+                {google.last_backup_at ? `Laatste back-up: ${wallClock(google.last_backup_at).slice(0, 16)}.` : "Nog geen back-up gemaakt."}
+              </p>
+              {google.last_error && <p className="note bg-bad-bg text-bad">De laatste verzending mislukte. Blijft dit zo, ontkoppel dan en verbind opnieuw.</p>}
+              <a className="btn self-start" href={`https://docs.google.com/spreadsheets/d/${google.sheet_id}`}>Sheet openen</a>
+              <form action={disconnectGoogle}><Submit className="btn-quiet">Ontkoppelen</Submit></form>
+            </>
+          ) : googleConfigured() ? (
+            <>
+              <p className="text-sm text-muted">De app maakt een map met een sheet en back-ups in je Drive. Ze kan alleen bestanden zien die ze zelf maakte.</p>
+              <form action={connectGoogle}><Submit>Verbind Google Drive</Submit></form>
+            </>
+          ) : <p className="text-sm text-muted">Deze koppeling is nog niet ingesteld op de server. Je kunt je gegevens al downloaden via Export.</p>}
+        </section>
       </div>
     </Shell>
   );

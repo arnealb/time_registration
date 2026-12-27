@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { signOut } from "@/app/actions";
 import { errorText } from "@/lib/labels";
 import { addDays, formatDate } from "@/lib/time";
 
 export function Shell({ name, admin, wide, children }: { name: string; admin: boolean; wide?: boolean; children: React.ReactNode }) {
   const links = admin
-    ? [["/beheer", "Overzicht"], ["/beheer/medewerkers", "Medewerkers"], ["/beheer/winkels", "Winkels"], ["/beheer/export", "Export"], ["/klok", "Klok"], ["/uren", "Mijn uren"]]
+    ? [["/beheer", "Overzicht"], ["/beheer/medewerkers", "Medewerkers"], ["/beheer/winkels", "Instellingen"], ["/beheer/export", "Export"], ["/klok", "Klok"], ["/uren", "Mijn uren"]]
     : [["/klok", "Klok"], ["/uren", "Mijn uren"], ["/privacy", "Privacy"]];
   return (
     <div className={`mx-auto flex min-h-dvh flex-col gap-6 px-4 py-4 ${wide ? "max-w-5xl" : "max-w-md"}`}>
@@ -14,7 +15,9 @@ export function Shell({ name, admin, wide, children }: { name: string; admin: bo
             <Link key={href} href={href!} className="flex min-h-11 items-center font-medium text-brand hover:underline">{label}</Link>
           ))}
         </nav>
-        <span className="text-sm text-muted">{name}</span>
+        <form action={signOut} className="flex items-center gap-3 text-sm text-muted">
+          {name}<button className="min-h-11 cursor-pointer text-brand hover:underline">Afmelden</button>
+        </form>
       </header>
       <main className="flex flex-col gap-6 pb-10">{children}</main>
     </div>

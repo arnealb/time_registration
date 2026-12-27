@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "companies": {
                   Row: {
-                    "created_at": string,"id": string,"name": string,"sheet_id": string | null
+                    "created_at": string,"id": string,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string,"sheet_id"?: string | null
+                    "created_at"?: string,"id"?: string,"name": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string,"sheet_id"?: string | null
+                    "created_at"?: string,"id"?: string,"name"?: string
                   }
                   Relationships: [
                     
@@ -105,6 +105,26 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "stores"
       referencedColumns: ["id","company_id"]
+    }
+                  ]
+                },"google_connections": {
+                  Row: {
+                    "account": string | null,"company_id": string,"connected_at": string,"folder_id": string,"last_backup_at": string | null,"last_error": string | null,"refresh_token": string,"sheet_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account"?: string | null,"company_id": string,"connected_at"?: string,"folder_id": string,"last_backup_at"?: string | null,"last_error"?: string | null,"refresh_token": string,"sheet_id": string
+                  }
+                  Update: {
+                    "account"?: string | null,"company_id"?: string,"connected_at"?: string,"folder_id"?: string,"last_backup_at"?: string | null,"last_error"?: string | null,"refresh_token"?: string,"sheet_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "google_connections_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: true
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
     }
                   ]
                 },"invites": {

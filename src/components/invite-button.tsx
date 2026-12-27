@@ -1,29 +1,21 @@
 "use client";
 import { useState, useTransition } from "react";
 import { inviteLink } from "@/app/beheer/actions";
+import { CopyLink } from "./copy-link";
 
 export function InviteButton({ employeeId }: { employeeId: string }) {
   const [link, setLink] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-col gap-3">
       <button className="btn self-start" disabled={pending} onClick={() => start(async () => {
         const result = await inviteLink(employeeId).catch(() => null);
         setLink(result);
-        setMessage(result ? "" : "De link maken is niet gelukt.");
+        setFailed(!result);
       })}>Maak uitnodigingslink</button>
-      {link && (
-        <>
-          <label className="field">Stuur deze link door. Hij werkt één keer, binnen 7 dagen.
-            <input readOnly value={link} onFocus={(e) => e.target.select()} />
-          </label>
-          <button className="btn-quiet self-start" onClick={() =>
-            navigator.clipboard.writeText(link).then(() => setMessage("Gekopieerd."), () => setMessage("Kopiëren lukte niet. Selecteer de link zelf."))
-          }>Kopieer link</button>
-        </>
-      )}
-      <p role="status" className="text-sm text-muted">{message}</p>
+      {link && <CopyLink key={link} label="Stuur deze link door. Hij werkt één keer, binnen 7 dagen." link={link} share="Je bent uitgenodigd voor de tijdsregistratie. Kies hier je wachtwoord:" />}
+      {failed && <p role="alert" className="text-sm text-bad">De link maken is niet gelukt.</p>}
     </div>
   );
 }

@@ -19,9 +19,10 @@ type Person = { id: string; userId: string; db: Db };
 async function person(company_id: string, name: string, role: "employee" | "admin"): Promise<Person> {
   const { id } = must(await service.from("employees").insert({ company_id, name, role }).select("id").single());
   const link = await createInvite(service, id);
-  const code = await redeemInvite(service, link.split("/").pop()!);
+  const login = { email: `${id}@example.com`, password: "a-long-password" };
+  expect(await redeemInvite(service, link.split("/").pop()!, login.email, login.password)).toBeNull();
   const db = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-  const { data, error } = await db.auth.verifyOtp({ token_hash: code!, type: "email" });
+  const { data, error } = await db.auth.signInWithPassword(login);
   if (error) throw error;
   return { id, userId: data.user!.id, db };
 }
@@ -78,6 +79,14 @@ describe("clocking", () => {
     expect((await eva.db.rpc("my_clock_state")).data).toBe("off");
     expect((await press(eva, "start")).error).toBeNull();
   });
+  it("treats a shift as over after a stop, also when break entries come later", async () => {
+    const bo = await person(a.company, "Bo", "employee");
+    const entries = [["start", 5], ["stop", 3], ["break_start", 2], ["break_end", 1]] as const;
+    for (const [p_type, hours] of entries) {
+      must(await a.admin.db.rpc("admin_record_event", { p_employee: bo.id, p_store: a.store, p_type, p_occurred_at: ago(hours), p_reason: "test" }));
+    }
+    expect((await bo.db.rpc("my_clock_state")).data).toBe("off");
+  });
 });
 
 describe("append-only events", () => {
@@ -133,7 +142,7 @@ describe("access", () => {
   it("keeps server functions and tables away from the browser key", async () => {
     expect((await a.jan.db.rpc("register_tap", { p_user: a.jan.userId, p_tag_uid: a.uid, p_counter: 99999 })).error).not.toBeNull();
     expect((await a.jan.db.rpc("claim_sheet_rows", { p_company: a.company })).error).not.toBeNull();
-    for (const table of ["invites", "taps", "sheet_outbox", "reminders"] as const) {
+    for (const table of ["google_connections", "invites", "taps", "sheet_outbox", "reminders"] as const) {
       expect((await a.admin.db.from(table).select("*")).error).not.toBeNull();
     }
     const anonymous = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
@@ -143,8 +152,15 @@ describe("access", () => {
   it("uses an invite once and cuts off an inactive employee", async () => {
     const { id } = must(await service.from("employees").insert({ company_id: a.company, name: "Tom" }).select("id").single());
     const token = (await createInvite(service, id)).split("/").pop()!;
-    const codes = await Promise.all([redeemInvite(service, token), redeemInvite(service, token)]);
-    expect(codes.filter(Boolean)).toHaveLength(1);
+    // A refused e-mail address leaves the invite usable.
+    expect(await redeemInvite(service, token, `${a.jan.id}@example.com`, "a-long-password")).toBe("email_exists");
+    const results = await Promise.all([1, 2].map(() => redeemInvite(service, token, `${id}@example.com`, "a-long-password")));
+    expect(results.toSorted()).toEqual(["invite_expired", null]);
+    const again = (await createInvite(service, id)).split("/").pop()!;
+    expect(await redeemInvite(service, again, `${id}@example.com`, "another-password")).toBeNull();
+    const browser = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
+    expect((await browser.auth.signInWithPassword({ email: `${id}@example.com`, password: "a-long-password" })).error).not.toBeNull();
+    expect((await browser.auth.signInWithPassword({ email: `${id}@example.com`, password: "another-password" })).error).toBeNull();
     const lies = await person(a.company, "Lies", "employee");
     await service.from("employees").update({ active: false }).eq("id", lies.id);
     expect(must(await lies.db.from("employees").select("id"))).toEqual([]);
@@ -154,14 +170,15 @@ describe("access", () => {
 
 describe("jobs", () => {
   it("sends each event to the sheet once and retries after a failure", async () => {
-    await service.from("companies").update({ sheet_id: "test-sheet" }).eq("id", a.company);
+    expect(await syncSheet(service, a.company, async () => { throw new Error("not connected"); })).toBe(0);
+    must(await service.from("google_connections").insert({ company_id: a.company, refresh_token: "t", folder_id: "f", sheet_id: "s" }).select().single());
     const { count } = await service.from("events").select("*", { count: "exact", head: true }).eq("company_id", a.company);
-    await expect(syncSheet(service, a.company, async () => { throw new Error("Google down"); }, true)).rejects.toThrow("Google down");
+    await expect(syncSheet(service, a.company, async () => { throw new Error("Google down"); })).rejects.toThrow("Google down");
     const rows: string[][] = [];
-    await syncSheet(service, a.company, async (_id, batch) => { rows.push(...batch); }, true);
+    await syncSheet(service, a.company, async (_id, batch) => { rows.push(...batch); });
     expect(rows).toHaveLength(count!);
     expect(new Set(rows.map((r) => r[0])).size).toBe(count);
-    expect(await syncSheet(service, a.company, async () => { throw new Error("nothing to send"); }, true)).toBe(0);
+    expect(await syncSheet(service, a.company, async () => { throw new Error("nothing to send"); })).toBe(0);
   });
   it("reminds once per open shift", async () => {
     const sofie = await person(a.company, "Sofie", "employee");
@@ -171,11 +188,16 @@ describe("jobs", () => {
     const send = async (to: string) => { sent.push(to); };
     await sendReminders(service, send);
     await sendReminders(service, send);
-    expect(sent).toEqual(["sofie@example.com"]);
+    expect(sent.filter((to) => to === "sofie@example.com")).toHaveLength(1);
+    expect(new Set(sent).size).toBe(2); // Eva also has open shifts
   });
   it("puts every event in the backup", async () => {
     const backup = await createBackup(service);
     const { count } = await service.from("events").select("*", { count: "exact", head: true });
     expect(backup.tables.events).toHaveLength(count!);
+    const own = await createBackup(service, b.company);
+    expect(own.tables.companies.map((c) => c.id)).toEqual([b.company]);
+    expect([own.tables.stores.length, own.tables.tags.length, own.tables.employees.length, own.tables.events.length]).toEqual([1, 1, 2, 0]);
+    expect(Object.keys(own.tables.tags[0]!)).not.toContain("stores");
   });
 });

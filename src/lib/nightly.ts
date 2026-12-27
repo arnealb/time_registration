@@ -1,10 +1,10 @@
 import { createBackup } from "./backup";
-import { googleConfigured, updateDriveFile } from "./google";
+import { uploadBackup } from "./google";
 import { appUrl } from "./invites";
 import { syncSheet } from "./sheet-sync";
 import { buildShifts } from "./shifts";
 import { fetchAll, type Db } from "./supabase/service";
-import { timeOf } from "./time";
+import { timeOf, today } from "./time";
 
 export type SendMail = (to: string, subject: string, text: string, idempotencyKey: string) => Promise<void>;
 
@@ -50,21 +50,24 @@ export async function sendReminders(db: Db, send: SendMail = sendMail) {
 
 /** Runs every job even when an earlier one fails, then reports the failures together. */
 export async function runNightly(db: Db) {
+  const { data: connected, error } = await db.from("google_connections").select("*");
+  if (error) throw new Error(error.message);
   const jobs: Record<string, () => Promise<unknown>> = {
-    async sheet() {
-      const { data, error } = await db.from("companies").select("id").not("sheet_id", "is", null);
-      if (error) throw new Error(error.message);
-      for (const company of data) await syncSheet(db, company.id);
-    },
     async reminders() {
       if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return "not configured";
       return sendReminders(db);
     },
-    async backup() {
-      if (!googleConfigured() || !process.env.BACKUP_FILE_ID) return "not configured";
-      await updateDriveFile(process.env.BACKUP_FILE_ID, JSON.stringify(await createBackup(db)));
-    },
   };
+  for (const connection of connected) {
+    const id = connection.company_id;
+    jobs[`sheet ${id}`] = () => syncSheet(db, id);
+    jobs[`backup ${id}`] = async () => {
+      const result = await uploadBackup(connection, `backup ${today()}.json`, JSON.stringify(await createBackup(db, id)))
+        .then(() => ({ last_backup_at: new Date().toISOString() }), (cause) => ({ last_error: String(cause).slice(0, 500) }));
+      await db.from("google_connections").update(result).eq("company_id", id);
+      if ("last_error" in result) throw new Error(result.last_error);
+    };
+  }
   const failed: string[] = [];
   for (const [name, job] of Object.entries(jobs)) {
     try {

@@ -20,7 +20,7 @@ export default async function Employees({ searchParams }: PageProps<"/beheer/med
           <li key={e.id}>
             <Link href={`/beheer/medewerkers/${e.id}`} className="flex min-h-14 items-center justify-between gap-4 hover:text-brand">
               <span className="font-medium">{e.name}{e.role === "admin" && <span className="font-normal text-muted"> · beheerder</span>}</span>
-              <span className="text-sm text-muted">{!e.active ? "Niet actief" : e.user_id ? "Toestel gekoppeld" : "Nog niet gekoppeld"}</span>
+              <span className="text-sm text-muted">{!e.active ? "Niet actief" : e.user_id ? "Heeft een account" : "Nog geen account"}</span>
             </Link>
           </li>
         ))}
@@ -28,7 +28,7 @@ export default async function Employees({ searchParams }: PageProps<"/beheer/med
       <form action={addEmployee} className="panel flex flex-col gap-4 sm:max-w-md">
         <h2>Medewerker toevoegen</h2>
         <label className="field">Naam<input name="name" required maxLength={100} autoComplete="off" /></label>
-        <label className="field">E-mail voor herinneringen (niet verplicht)<input name="email" type="email" autoComplete="off" /></label>
+        <label className="field">E-mail (niet verplicht)<input name="email" type="email" autoComplete="off" /></label>
         <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="admin" className="size-5" />Is beheerder</label>
         <Submit>Toevoegen</Submit>
       </form>
