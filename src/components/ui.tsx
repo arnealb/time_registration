@@ -1,0 +1,39 @@
+import Link from "next/link";
+import { errorText } from "@/lib/labels";
+import { addDays, formatDate } from "@/lib/time";
+
+export function Shell({ name, admin, wide, children }: { name: string; admin: boolean; wide?: boolean; children: React.ReactNode }) {
+  const links = admin
+    ? [["/beheer", "Overzicht"], ["/beheer/medewerkers", "Medewerkers"], ["/beheer/winkels", "Winkels"], ["/beheer/export", "Export"], ["/klok", "Klok"], ["/uren", "Mijn uren"]]
+    : [["/klok", "Klok"], ["/uren", "Mijn uren"], ["/privacy", "Privacy"]];
+  return (
+    <div className={`mx-auto flex min-h-dvh flex-col gap-6 px-4 py-4 ${wide ? "max-w-5xl" : "max-w-md"}`}>
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-line pb-2">
+        <nav className="flex flex-wrap gap-x-4">
+          {links.map(([href, label]) => (
+            <Link key={href} href={href!} className="flex min-h-11 items-center font-medium text-brand hover:underline">{label}</Link>
+          ))}
+        </nav>
+        <span className="text-sm text-muted">{name}</span>
+      </header>
+      <main className="flex flex-col gap-6 pb-10">{children}</main>
+    </div>
+  );
+}
+
+export function Notice({ error, ok }: { error?: string; ok?: string | null }) {
+  const text = errorText(error);
+  if (text) return <p role="alert" className="note bg-bad-bg text-bad">{text}</p>;
+  return ok ? <p role="status" className="note bg-brand text-white">{ok}</p> : null;
+}
+
+export function WeekNav({ monday, path }: { monday: string; path: string }) {
+  const short = { day: "numeric", month: "short" } as const;
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <Link className="btn-quiet" href={`${path}?week=${addDays(monday, -7)}`} aria-label="Vorige week">←</Link>
+      <span className="font-medium">{formatDate(monday, short)} – {formatDate(addDays(monday, 6), { ...short, year: "numeric" })}</span>
+      <Link className="btn-quiet" href={`${path}?week=${addDays(monday, 7)}`} aria-label="Volgende week">→</Link>
+    </div>
+  );
+}
