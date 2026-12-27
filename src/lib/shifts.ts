@@ -3,10 +3,10 @@ import { dayOf, timeOf, weekdayOf } from "./time";
 export type EventType = "start" | "break_start" | "break_end" | "stop";
 export type LogEvent = {
   id: string; employee_id: string; type: EventType; occurred_at: string; recorded_at: string;
-  voided: boolean; superseded: boolean;
+  voided: boolean; superseded: boolean; store_id?: string;
 };
 export type Shift = {
-  employeeId: string; startEventId: string; day: string; start: string; end: string | null;
+  employeeId: string; storeId: string; startEventId: string; day: string; start: string; end: string | null;
   breaks: { start: string; end: string | null }[];
   /** forgotten: no stop, and too long ago to still be running. */
   status: "working" | "break" | "done" | "forgotten";
@@ -38,7 +38,7 @@ export function buildShifts(events: LogEvent[], now = Date.now()) {
       if (event.type === "start") {
         finish();
         current = {
-          employeeId: event.employee_id, startEventId: event.id, day: dayOf(at), start: at, end: null,
+          employeeId: event.employee_id, storeId: event.store_id ?? "", startEventId: event.id, day: dayOf(at), start: at, end: null,
           breaks: [], status: "forgotten", workedMs: 0, breakMs: 0, issues: [],
         };
         // Only the last shift can still be running.
@@ -87,6 +87,19 @@ function summarise(shift: Shift, now: number): Shift {
 }
 
 export const sum = (shifts: Shift[], key: "workedMs" | "breakMs") => shifts.reduce((n, s) => n + s[key], 0);
+
+export type Totals = { workedMs: number; breakMs: number; days: number; toCheck: number; perStore: Map<string, number> };
+
+/** Forgotten shifts add no hours and no day, but do count as something to check. */
+export function totalsOf(shifts: Shift[]): Totals {
+  const counted = shifts.filter((s) => s.status !== "forgotten");
+  const perStore = new Map<string, number>();
+  for (const s of counted) perStore.set(s.storeId, (perStore.get(s.storeId) ?? 0) + s.workedMs);
+  return {
+    workedMs: sum(counted, "workedMs"), breakMs: sum(counted, "breakMs"), perStore,
+    days: new Set(counted.map((s) => s.day)).size, toCheck: shifts.filter((s) => s.issues.length).length,
+  };
+}
 
 /** The roster that applied on a date, or null when none was set yet. */
 export function plannedFor(roster: RosterRow[], date: string) {

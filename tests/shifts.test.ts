@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildShifts, deviations, type EventType, type LogEvent } from "@/lib/shifts";
+import { readPeriod, weeksIn } from "@/lib/period";
+import { buildShifts, deviations, totalsOf, type EventType, type LogEvent } from "@/lib/shifts";
 import { brusselsToUtc, dayOf, formatDuration, mondayOf, timeOf } from "@/lib/time";
 
 let n = 0;
@@ -54,6 +55,27 @@ describe("shifts", () => {
   it("counts real hours across the clock change", () => {
     const { shifts } = buildShifts([at("start", "2026-10-24", "22:00"), at("stop", "2026-10-25", "06:00")], later);
     expect(shifts[0]).toMatchObject({ day: "2026-10-24", workedMs: 9 * HOUR });
+  });
+});
+
+describe("totals and periods", () => {
+  it("adds up hours, days and stores, and leaves forgotten shifts out", () => {
+    const { shifts } = buildShifts([
+      at("start", D, "09:00", { store_id: "x" }), at("break_start", D, "12:00"), at("break_end", D, "13:00"), at("stop", D, "14:00"),
+      at("start", D, "15:00", { store_id: "y" }), at("stop", D, "17:00"),
+      at("start", "2026-12-02", "09:00", { store_id: "x" }),
+    ], later);
+    const totals = totalsOf(shifts);
+    expect(totals).toMatchObject({ workedMs: 6 * HOUR, breakMs: HOUR, days: 1, toCheck: 1 });
+    expect([...totals.perStore]).toEqual([["x", 4 * HOUR], ["y", 2 * HOUR]]);
+  });
+  it("moves between weeks and months, also around New Year", () => {
+    expect(readPeriod({}, "2026-12-27")).toMatchObject({ kind: "week", from: "2026-12-21", to: "2026-12-27", asMonth: "maand=2026-12" });
+    expect(readPeriod({ maand: "2027-01" }, "2026-12-27")).toMatchObject({ from: "2027-01-01", to: "2027-01-31", previous: "maand=2026-12", next: "maand=2027-02" });
+    expect(readPeriod({ maand: "2028-02" }).to).toBe("2028-02-29");
+    expect(readPeriod({ maand: "x", week: "y" }, "2026-12-27").from).toBe("2026-12-21");
+    const weeks = weeksIn(readPeriod({ maand: "2026-12" }));
+    expect([weeks.length, weeks[0], weeks.at(-1)]).toEqual([5, { monday: "2026-11-30", from: "2026-12-01", to: "2026-12-06" }, { monday: "2026-12-28", from: "2026-12-28", to: "2026-12-31" }]);
   });
 });
 

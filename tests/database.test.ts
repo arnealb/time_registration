@@ -160,6 +160,12 @@ describe("access", () => {
     expect((await a.admin.db.from("rosters").insert({ employee_id: b.jan.id, weekday: 1, valid_from: "2026-01-01" })).error).not.toBeNull();
     expect((await a.admin.db.from("tags").insert({ store_id: b.store, uid: "04aaaaaaaaaaaa" })).error).not.toBeNull();
   });
+  it("lets only the shop's own boss rename a store", async () => {
+    for (const db of [a.jan.db, b.admin.db]) await db.from("stores").update({ name: "nee" }).eq("id", a.store);
+    expect(must(await service.from("stores").select("name").eq("id", a.store).single()).name).toBe("Winkel");
+    await a.admin.db.from("stores").update({ name: "Zoute" }).eq("id", a.store);
+    expect(must(await service.from("stores").select("name").eq("id", a.store).single()).name).toBe("Zoute");
+  });
   it("keeps server functions and tables away from the browser key", async () => {
     expect((await a.jan.db.rpc("register_tap", { p_user: a.jan.userId, p_tag_uid: a.uid, p_counter: 99999 })).error).not.toBeNull();
     expect((await a.jan.db.rpc("claim_sheet_rows", { p_company: a.company })).error).not.toBeNull();

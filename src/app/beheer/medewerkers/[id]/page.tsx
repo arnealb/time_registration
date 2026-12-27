@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { HoursList, PeriodNav, PerStore, TotalsRow } from "@/components/hours";
 import { InviteButton } from "@/components/invite-button";
 import { Submit } from "@/components/submit";
-import { Fold, Notice, Shell, WeekNav } from "@/components/ui";
+import { Fold, Notice, Shell } from "@/components/ui";
 import { Week } from "@/components/week";
 import { requireAdmin } from "@/lib/auth";
 import { EVENT_TYPES, SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
 import { loadPeriod, type EventRow } from "@/lib/queries";
-import { plannedFor } from "@/lib/shifts";
-import { addDays, dayOf, formatDate, isDate, mondayOf, timeOf, today, WEEKDAYS } from "@/lib/time";
+import { readPeriod, weeksIn } from "@/lib/period";
+import { plannedFor, totalsOf } from "@/lib/shifts";
+import { addDays, dayOf, formatDate, mondayOf, timeOf, today, WEEKDAYS } from "@/lib/time";
 import { recordEvent, saveRoster, signOutDevices, updateEmployee } from "../../actions";
 
 export const metadata: Metadata = { title: "Medewerker" };
@@ -33,17 +35,20 @@ function EventFields({ stores, event }: { stores: Store[]; event?: EventRow }) {
 export default async function Employee({ params, searchParams }: PageProps<"/beheer/medewerkers/[id]">) {
   const { db, me } = await requireAdmin();
   const { id } = await params;
-  const { week, fout, ok } = await searchParams;
+  const { week, maand, fout, ok } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const monday = mondayOf(isDate(week) ? week : today());
+  const range = readPeriod({ week, maand });
+  const monday = range.from;
   const [{ data: employee }, { data: stores }, { data: roster }, { data: people }, period] = await Promise.all([
     db.from("employees").select("*").eq("id", id).maybeSingle(),
     db.from("stores").select("id, name").order("name"),
     db.from("rosters").select("*").eq("employee_id", id),
     db.from("employees").select("id, name"),
-    loadPeriod(db, monday, addDays(monday, 6), id),
+    loadPeriod(db, range.from, range.to, id),
   ]);
   if (!employee) notFound();
+  const totals = totalsOf(period.shifts);
+  const short = { day: "numeric", month: "short" } as const;
   const author = new Map(people?.map((p) => [p.id, p.name]));
 
   return (
@@ -57,9 +62,20 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
           {employee.active ? <InviteButton employeeId={id} /> : <p className="text-muted">Deze medewerker is niet actief.</p>}
         </section>
       )}
-      <WeekNav monday={monday} path={`/beheer/medewerkers/${id}`} />
-      <Week monday={monday} shifts={period.shifts} roster={roster ?? []} compact />
-      <Fold title="Uren aanpassen" open={Boolean(ok || fout) && typeof week === "string"}>
+      <PeriodNav period={range} path={`/beheer/medewerkers/${id}`} />
+      <section className="panel flex flex-col gap-3">
+        <TotalsRow totals={totals} />
+        <PerStore totals={totals} stores={stores ?? []} />
+        {range.kind === "maand" && (
+          <HoursList rows={weeksIn(range).filter((w) => w.from <= today()).map((w) => ({
+            key: w.monday, label: `${formatDate(w.from, short)} – ${formatDate(w.to, short)}`,
+            href: `/beheer/medewerkers/${id}?week=${w.monday}`,
+            totals: totalsOf(period.shifts.filter((s) => s.day >= w.from && s.day <= w.to)),
+          }))} />
+        )}
+      </section>
+      {range.kind === "week" && <Week monday={monday} shifts={period.shifts} roster={roster ?? []} compact noTotals />}
+      {range.kind === "week" && <Fold title="Uren aanpassen" open={Boolean(ok || fout) && typeof week === "string"}>
           <ul className="divide-y divide-line">
             {period.events.map((e) => {
               const gone = e.voided || e.superseded;
@@ -96,7 +112,7 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
               <Submit>Toevoegen</Submit>
             </form>
           </details>
-      </Fold>
+      </Fold>}
       <Fold title="Uurrooster">
           <form action={saveRoster.bind(null, id)} className="flex flex-col gap-3">
             <table>

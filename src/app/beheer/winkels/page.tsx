@@ -7,7 +7,7 @@ import { googleConfigured } from "@/lib/google";
 import { appUrl } from "@/lib/invites";
 import { serviceClient } from "@/lib/supabase/service";
 import { wallClock } from "@/lib/time";
-import { addStore, addTag, connectGoogle, disconnectGoogle, saveTagRequired } from "../actions";
+import { addStore, addTag, connectGoogle, disconnectGoogle, renameStore, saveTagRequired } from "../actions";
 
 export const metadata: Metadata = { title: "Instellingen" };
 
@@ -45,8 +45,13 @@ export default async function Stores({ searchParams }: PageProps<"/beheer/winkel
           ) : <p className="text-sm text-muted">Deze koppeling is nog niet ingesteld op de server. Je kunt je gegevens al downloaden via Export.</p>}
         </section>
       <Fold title="Winkels">
-        <ul>{stores?.map((s) => <li key={s.id}>{s.name}</li>)}</ul>
-        <form action={addStore} className="flex items-end gap-2">
+        {stores?.map((s) => (
+          <form key={s.id} action={renameStore.bind(null, s.id)} className="flex items-end gap-2">
+            <label className="field grow">Naam<input name="name" required maxLength={100} defaultValue={s.name} /></label>
+            <Submit className="btn-quiet">Bewaren</Submit>
+          </form>
+        ))}
+        <form action={addStore} className="flex items-end gap-2 border-t border-line pt-4">
           <label className="field grow">Nieuwe winkel<input name="name" required maxLength={100} /></label>
           <Submit>Toevoegen</Submit>
         </form>

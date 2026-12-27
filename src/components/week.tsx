@@ -3,7 +3,7 @@ import { STATUS_LABEL } from "@/lib/labels";
 import { addDays, formatDate, formatDuration, timeOf } from "@/lib/time";
 
 /** compact: only the days with hours or a remark. */
-export function Week({ monday, shifts, roster, compact }: { monday: string; shifts: Shift[]; roster: RosterRow[]; compact?: boolean }) {
+export function Week({ monday, shifts, roster, compact, noTotals }: { monday: string; shifts: Shift[]; roster: RosterRow[]; compact?: boolean; noTotals?: boolean }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const inWeek = shifts.filter((s) => days.includes(s.day));
   return (
@@ -15,7 +15,7 @@ export function Week({ monday, shifts, roster, compact }: { monday: string; shif
           const notes = [...list.flatMap((s) => s.issues), ...deviations(roster, day, list)];
           if (compact && !list.length && !notes.length) return null;
           return (
-            <li key={day} className="flex flex-col gap-1 py-3 first:pt-0">
+            <li key={day} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
               <div className="flex justify-between gap-4">
                 <span className="font-medium first-letter:uppercase">{formatDate(day)}</span>
                 <span className="tabular-nums">{list.length ? formatDuration(sum(list, "workedMs")) : "–"}</span>
@@ -31,10 +31,10 @@ export function Week({ monday, shifts, roster, compact }: { monday: string; shif
           );
         })}
       </ul>
-      <dl className="mt-3 flex flex-wrap justify-between gap-2 border-t border-line pt-3">
+      {!noTotals && <dl className="mt-3 flex flex-wrap justify-between gap-2 border-t border-line pt-3">
         <div><dt className="text-sm text-muted">Gewerkt deze week</dt><dd className="text-xl font-semibold tabular-nums">{formatDuration(sum(inWeek, "workedMs"))}</dd></div>
         <div className="text-right"><dt className="text-sm text-muted">Pauze</dt><dd className="text-xl tabular-nums">{formatDuration(sum(inWeek, "breakMs"))}</dd></div>
-      </dl>
+      </dl>}
     </section>
   );
 }

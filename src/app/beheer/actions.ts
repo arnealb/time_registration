@@ -115,6 +115,14 @@ export async function addStore(form: FormData) {
   back("/beheer/winkels", error ? { fout: dbCode(error) } : { ok: "Winkel toegevoegd." });
 }
 
+export async function renameStore(id: string, form: FormData) {
+  const { db } = await requireAdmin();
+  const name = text(form, "name");
+  if (!name) back("/beheer/winkels", { fout: "invalid_input" });
+  const { error } = await db.from("stores").update({ name }).eq("id", id);
+  back("/beheer/winkels", error ? { fout: dbCode(error) } : { ok: "Winkel bewaard." });
+}
+
 export async function addTag(storeId: string, form: FormData) {
   const { db } = await requireAdmin();
   const uid = text(form, "uid").replace(/[^0-9a-f]/gi, "").toLowerCase();
