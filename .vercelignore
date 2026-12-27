@@ -1,0 +1,4 @@
+supabase/.temp
+tests
+backups
+.env*
