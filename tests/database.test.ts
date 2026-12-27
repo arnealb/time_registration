@@ -89,6 +89,27 @@ describe("clocking", () => {
   });
 });
 
+describe("clocking with buttons", () => {
+  it("works without a tag until the boss requires one", async () => {
+    const button = (p_type: "start" | "break_start" | "break_end" | "stop", p_store?: string) => b.jan.db.rpc("clock_in_app", { p_type, p_store });
+    expect((await button("stop")).error?.message).toBe("invalid_action");
+    expect((await button("start", a.store)).error?.message).toBe("unknown_store");
+    const both = await Promise.all([button("start", b.store), button("start", b.store)]);
+    expect(both.filter((r) => !r.error)).toHaveLength(1);
+    for (const type of ["break_start", "break_end"] as const) expect((await button(type)).error).toBeNull();
+    // Employees cannot change the setting, the boss can.
+    await b.jan.db.from("companies").update({ tag_required: true }).eq("id", b.company);
+    expect((await button("stop")).error).toBeNull();
+    await b.admin.db.from("companies").update({ tag_required: true }).eq("id", b.company);
+    expect((await button("start", b.store)).error?.message).toBe("tag_required");
+    const log = must(await b.jan.db.from("events").select("source, store_id"));
+    expect(log).toHaveLength(4);
+    expect(log.every((e) => e.source === "app" && e.store_id === b.store)).toBe(true);
+    await b.admin.db.from("companies").update({ name: "hacked" } as never).eq("id", b.company);
+    expect(must(await service.from("companies").select("name").eq("id", b.company).single()).name).toBe("B");
+  });
+});
+
 describe("append-only events", () => {
   it("blocks update and delete, also for the server key", async () => {
     const { id } = must(await service.from("events").select("id").limit(1).single());
@@ -124,7 +145,7 @@ describe("access", () => {
     expect(must(await a.jan.db.from("employees").select("id"))).toEqual([{ id: a.jan.id }]);
     expect(must(await a.jan.db.from("tags").select("id"))).toEqual([]);
     expect(new Set(must(await a.admin.db.from("event_log").select("company_id")).map((e) => e.company_id))).toEqual(new Set([a.company]));
-    expect(must(await b.admin.db.from("event_log").select("id"))).toEqual([]);
+    expect(new Set(must(await b.admin.db.from("event_log").select("company_id")).map((e) => e.company_id))).toEqual(new Set([b.company]));
     expect(must(await b.admin.db.from("employees").select("id"))).toHaveLength(2);
   });
   it("stops employees and other admins from changing things", async () => {
@@ -197,7 +218,7 @@ describe("jobs", () => {
     expect(backup.tables.events).toHaveLength(count!);
     const own = await createBackup(service, b.company);
     expect(own.tables.companies.map((c) => c.id)).toEqual([b.company]);
-    expect([own.tables.stores.length, own.tables.tags.length, own.tables.employees.length, own.tables.events.length]).toEqual([1, 1, 2, 0]);
+    expect([own.tables.stores.length, own.tables.tags.length, own.tables.employees.length, own.tables.events.length]).toEqual([1, 1, 2, 4]);
     expect(Object.keys(own.tables.tags[0]!)).not.toContain("stores");
   });
 });

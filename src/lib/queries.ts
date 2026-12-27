@@ -4,7 +4,7 @@ import { fetchAll, type Db } from "./supabase/service";
 import { addDays, brusselsToUtc } from "./time";
 
 export type EventRow = LogEvent & {
-  company_id: string; store_id: string; source: "tag" | "admin"; created_by: string; replaces_id: string | null; reason: string | null;
+  company_id: string; store_id: string; source: "tag" | "app" | "admin"; created_by: string; replaces_id: string | null; reason: string | null;
 };
 
 /** Events and shifts for shifts that start between two dates, both included. */

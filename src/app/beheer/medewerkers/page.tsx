@@ -12,8 +12,11 @@ export default async function Employees({ searchParams }: PageProps<"/beheer/med
   const { fout } = await searchParams;
   const { data: employees } = await db.from("employees").select("*").order("active", { ascending: false }).order("name");
   return (
-    <Shell name={me.name} admin wide>
-      <h1>Medewerkers</h1>
+    <Shell name={me.name} admin>
+      <div className="flex items-center justify-between gap-4">
+        <h1>Medewerkers</h1>
+        <Link className="btn-quiet" href="/beheer/export">Uren downloaden</Link>
+      </div>
       <Notice error={fout as string} />
       <ul className="panel divide-y divide-line py-0">
         {employees?.map((e) => (
@@ -25,11 +28,8 @@ export default async function Employees({ searchParams }: PageProps<"/beheer/med
           </li>
         ))}
       </ul>
-      <form action={addEmployee} className="panel flex flex-col gap-4 sm:max-w-md">
-        <h2>Medewerker toevoegen</h2>
-        <label className="field">Naam<input name="name" required maxLength={100} autoComplete="off" /></label>
-        <label className="field">E-mail (niet verplicht)<input name="email" type="email" autoComplete="off" /></label>
-        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="admin" className="size-5" />Is beheerder</label>
+      <form action={addEmployee} className="flex items-end gap-2">
+        <label className="field grow">Nieuwe medewerker<input name="name" required maxLength={100} autoComplete="off" placeholder="Naam" /></label>
         <Submit>Toevoegen</Submit>
       </form>
     </Shell>

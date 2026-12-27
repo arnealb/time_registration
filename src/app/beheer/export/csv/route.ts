@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
-import { STATUS_LABEL, TYPE_LABEL } from "@/lib/labels";
+import { SOURCE_LABEL, STATUS_LABEL, TYPE_LABEL } from "@/lib/labels";
 import { loadPeriod } from "@/lib/queries";
 import { deviations } from "@/lib/shifts";
 import { fetchAll } from "@/lib/supabase/service";
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
         ["Id", "Medewerker", "Winkel", "Type", "Tijdstip", "Geregistreerd op", "Bron", "Door", "Vervangt", "Telt mee", "Reden"],
         ...events.map((e) => [
           e.id, person.get(e.employee_id) ?? "", store.get(e.store_id) ?? "", TYPE_LABEL[e.type], wallClock(e.occurred_at), wallClock(e.recorded_at),
-          e.source === "tag" ? "tag" : "beheer", person.get(e.created_by) ?? "", e.replaces_id ?? "", e.voided || e.superseded ? "nee" : "ja", e.reason ?? "",
+          SOURCE_LABEL[e.source], person.get(e.created_by) ?? "", e.replaces_id ?? "", e.voided || e.superseded ? "nee" : "ja", e.reason ?? "",
         ]),
       ];
   return new Response(toCsv(rows), {

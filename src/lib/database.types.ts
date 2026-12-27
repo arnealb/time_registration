@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "companies": {
                   Row: {
-                    "created_at": string,"id": string,"name": string
+                    "created_at": string,"id": string,"name": string,"tag_required": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string
+                    "created_at"?: string,"id"?: string,"name": string,"tag_required"?: boolean
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string
+                    "created_at"?: string,"id"?: string,"name"?: string,"tag_required"?: boolean
                   }
                   Relationships: [
                     
@@ -356,6 +356,9 @@ isOneToOne: false
 "clock":
 { Args: { "p_tap": string,"p_type": Database["public"]['Enums']["event_type"] }; Returns: string
                            },
+"clock_in_app":
+{ Args: { "p_store"?: string,"p_type": Database["public"]['Enums']["event_type"] }; Returns: string
+                           },
 "my_clock_state":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -364,7 +367,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "employee_role": "employee"|"admin","event_source": "tag"|"admin","event_type": "start"|"break_start"|"break_end"|"stop"
+            "employee_role": "employee"|"admin","event_source": "tag"|"admin"|"app","event_type": "start"|"break_start"|"break_end"|"stop"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -484,7 +487,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "employee_role": ["employee", "admin"],"event_source": ["tag", "admin"],"event_type": ["start", "break_start", "break_end", "stop"]
+            "employee_role": ["employee", "admin"],"event_source": ["tag", "admin", "app"],"event_type": ["start", "break_start", "break_end", "stop"]
           }
         }
 } as const

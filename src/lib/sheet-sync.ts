@@ -1,5 +1,5 @@
 import { appendRows } from "./google";
-import { TYPE_LABEL } from "./labels";
+import { SOURCE_LABEL, TYPE_LABEL } from "./labels";
 import type { Db } from "./supabase/service";
 import { wallClock } from "./time";
 
@@ -25,7 +25,7 @@ export async function syncSheet(db: Db, companyId: string, append = appendRows) 
       if (readError) throw new Error(readError.message);
       await append(connection, events.map((e) => [
         e.id, e.employee?.name ?? "", e.store?.name ?? "", TYPE_LABEL[e.type], wallClock(e.occurred_at),
-        wallClock(e.recorded_at), e.source === "tag" ? "tag" : "beheer", e.author?.name ?? "",
+        wallClock(e.recorded_at), SOURCE_LABEL[e.source], e.author?.name ?? "",
         e.replaces_id ?? "", e.voided ? "geannuleerd" : "", e.reason ?? "",
       ]));
     } catch (cause) {

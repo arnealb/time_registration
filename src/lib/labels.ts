@@ -6,9 +6,13 @@ export const TYPE_LABEL: Record<EventType, string> = {
 export const EVENT_TYPES = Object.keys(TYPE_LABEL) as EventType[];
 export const STATUS_LABEL = { working: "Aan het werk", break: "In pauze", done: "Afgerond", forgotten: "Niet uitgeklokt" };
 
+export const SOURCE_LABEL = { tag: "tag", app: "knop in de app", admin: "beheer" };
+
 const ERRORS: Record<string, string> = {
   tap_expired: "De tijd is om of deze tik is al gebruikt. Tik de tag opnieuw aan.",
   invalid_action: "Die actie past niet bij je huidige status. Tik de tag opnieuw aan.",
+  tag_required: "Tik de tag in de winkel aan om te klokken.",
+  unknown_store: "Kies een winkel.",
   reused_link: "Deze link is al gebruikt. Tik de tag in de winkel opnieuw aan.",
   unknown_tag: "Deze tag hoort niet bij jouw winkel.",
   invalid_tag: "Deze link komt niet van een geldige tag.",

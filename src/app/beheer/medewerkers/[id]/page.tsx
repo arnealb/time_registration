@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { InviteButton } from "@/components/invite-button";
 import { Submit } from "@/components/submit";
-import { Notice, Shell, WeekNav } from "@/components/ui";
+import { Fold, Notice, Shell, WeekNav } from "@/components/ui";
 import { Week } from "@/components/week";
 import { requireAdmin } from "@/lib/auth";
-import { EVENT_TYPES, TYPE_LABEL } from "@/lib/labels";
+import { EVENT_TYPES, SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
 import { loadPeriod, type EventRow } from "@/lib/queries";
 import { plannedFor } from "@/lib/shifts";
 import { addDays, dayOf, formatDate, isDate, mondayOf, timeOf, today, WEEKDAYS } from "@/lib/time";
@@ -47,14 +47,19 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
   const author = new Map(people?.map((p) => [p.id, p.name]));
 
   return (
-    <Shell name={me.name} admin wide>
+    <Shell name={me.name} admin>
       <h1>{employee.name}</h1>
       <Notice error={fout as string} ok={ok as string} />
-      <WeekNav monday={monday} path={`/beheer/medewerkers/${id}`} />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Week monday={monday} shifts={period.shifts} roster={roster ?? []} />
+      {!employee.user_id && (
         <section className="panel flex flex-col gap-3">
-          <h2>Registraties</h2>
+          <h2>Uitnodigen</h2>
+          <p className="text-sm text-muted">Met de link kiest {employee.name} zelf een e-mailadres en wachtwoord.</p>
+          {employee.active ? <InviteButton employeeId={id} /> : <p className="text-muted">Deze medewerker is niet actief.</p>}
+        </section>
+      )}
+      <WeekNav monday={monday} path={`/beheer/medewerkers/${id}`} />
+      <Week monday={monday} shifts={period.shifts} roster={roster ?? []} compact />
+      <Fold title="Uren aanpassen" open={Boolean(ok || fout) && typeof week === "string"}>
           <ul className="divide-y divide-line">
             {period.events.map((e) => {
               const gone = e.voided || e.superseded;
@@ -64,7 +69,7 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
                     <span className="tabular-nums">{formatDate(dayOf(e.occurred_at), { weekday: "short", day: "numeric", month: "short" })} {timeOf(e.occurred_at)}</span> · {TYPE_LABEL[e.type]}
                   </div>
                   <p className="text-sm text-muted">
-                    {e.voided ? "Annulering" : e.superseded ? "Vervangen of geannuleerd" : e.replaces_id ? "Correctie" : e.source === "tag" ? "Via tag" : "Toegevoegd"}
+                    {e.voided ? "Annulering" : e.superseded ? "Vervangen of geannuleerd" : e.replaces_id ? "Correctie" : e.source === "admin" ? "Toegevoegd" : `Via ${SOURCE_LABEL[e.source]}`}
                     {e.reason && ` door ${author.get(e.created_by) ?? "beheerder"}: ${e.reason}`}
                   </p>
                   {!gone && (
@@ -84,16 +89,15 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
             })}
             {!period.events.length && <li className="py-3 text-muted">Geen registraties in deze week.</li>}
           </ul>
-          <details open={!period.events.length}>
+          <details>
             <summary>Registratie toevoegen</summary>
             <form action={recordEvent.bind(null, id, monday, null)} className="flex flex-col gap-3 pt-3">
               <EventFields stores={stores ?? []} />
               <Submit>Toevoegen</Submit>
             </form>
           </details>
-        </section>
-        <section className="panel flex flex-col gap-3">
-          <h2>Uurrooster</h2>
+      </Fold>
+      <Fold title="Uurrooster">
           <form action={saveRoster.bind(null, id)} className="flex flex-col gap-3">
             <table>
               <thead><tr><th>Dag</th><th>Van</th><th>Tot</th></tr></thead>
@@ -115,14 +119,23 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
             <label className="field">Geldig vanaf<input type="date" name="valid_from" required defaultValue={mondayOf(today())} /></label>
             <Submit>Uurrooster bewaren</Submit>
           </form>
-        </section>
-        <div className="flex flex-col gap-6">
-          <section className="panel flex flex-col gap-3">
-            <h2>{employee.user_id ? "Nieuw wachtwoord" : "Uitnodigen"}</h2>
-            <p className="text-sm text-muted">{employee.user_id ? "Wachtwoord vergeten? Stuur een nieuwe link om er een te kiezen." : `Met de link kiest ${employee.name} zelf een e-mailadres en wachtwoord.`}</p>
-            {employee.active ? <InviteButton employeeId={id} /> : <p className="text-muted">Deze medewerker is niet actief.</p>}
+      </Fold>
+      <Fold title="Gegevens en login">
+          <form action={updateEmployee.bind(null, id)} className="flex flex-col gap-3">
+            <label className="field">Naam<input name="name" required maxLength={100} defaultValue={employee.name} /></label>
+            <label className="field">E-mail voor herinneringen<input name="email" type="email" defaultValue={employee.email ?? ""} /></label>
+            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="admin" className="size-5" defaultChecked={employee.role === "admin"} />Is beheerder</label>
+            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="active" className="size-5" defaultChecked={employee.active} />Actief</label>
+            <Submit>Bewaren</Submit>
+          </form>
+        {employee.user_id && employee.active && (
+          <div className="flex flex-col gap-3 border-t border-line pt-4">
+            <p className="text-sm">Wachtwoord vergeten? Stuur een nieuwe link om er een te kiezen.</p>
+            <InviteButton employeeId={id} />
+          </div>
+        )}
             {employee.user_id && (
-              <details>
+              <details className="border-t border-line pt-4">
                 <summary>Telefoon kwijt?</summary>
                 <form action={signOutDevices.bind(null, id)} className="flex flex-col gap-3 pt-3">
                   <p className="text-sm">Dit meldt alle toestellen van {employee.name} af en verwijdert de login. Registraties blijven bewaard. Daarna is een nieuwe uitnodiging nodig{id === me.id && ", ook voor jezelf: een andere beheerder moet die dan sturen"}.</p>
@@ -130,17 +143,7 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
                 </form>
               </details>
             )}
-          </section>
-          <form action={updateEmployee.bind(null, id)} className="panel flex flex-col gap-3">
-            <h2>Gegevens</h2>
-            <label className="field">Naam<input name="name" required maxLength={100} defaultValue={employee.name} /></label>
-            <label className="field">E-mail voor herinneringen<input name="email" type="email" defaultValue={employee.email ?? ""} /></label>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="admin" className="size-5" defaultChecked={employee.role === "admin"} />Is beheerder</label>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="active" className="size-5" defaultChecked={employee.active} />Actief</label>
-            <Submit>Bewaren</Submit>
-          </form>
-        </div>
-      </div>
+      </Fold>
     </Shell>
   );
 }

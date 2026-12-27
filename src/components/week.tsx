@@ -2,15 +2,18 @@ import { deviations, sum, type RosterRow, type Shift } from "@/lib/shifts";
 import { STATUS_LABEL } from "@/lib/labels";
 import { addDays, formatDate, formatDuration, timeOf } from "@/lib/time";
 
-export function Week({ monday, shifts, roster }: { monday: string; shifts: Shift[]; roster: RosterRow[] }) {
+/** compact: only the days with hours or a remark. */
+export function Week({ monday, shifts, roster, compact }: { monday: string; shifts: Shift[]; roster: RosterRow[]; compact?: boolean }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const inWeek = shifts.filter((s) => days.includes(s.day));
   return (
     <section className="panel">
+      {compact && !inWeek.length && <p className="text-muted">Nog geen uren.</p>}
       <ul className="divide-y divide-line">
         {days.map((day) => {
           const list = inWeek.filter((s) => s.day === day);
           const notes = [...list.flatMap((s) => s.issues), ...deviations(roster, day, list)];
+          if (compact && !list.length && !notes.length) return null;
           return (
             <li key={day} className="flex flex-col gap-1 py-3 first:pt-0">
               <div className="flex justify-between gap-4">

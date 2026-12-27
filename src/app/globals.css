@@ -30,6 +30,7 @@
   .btn, .btn-big { @apply bg-brand text-white hover:bg-brand-dark; }
   .btn-quiet { @apply border border-line bg-white hover:bg-paper; }
   .btn-big { @apply min-h-20 w-full rounded-2xl text-2xl; }
+  .btn-big-quiet { @apply border-2 border-brand bg-white text-brand hover:bg-paper; }
   .panel { @apply rounded-xl border border-line bg-white p-4; }
   .field { @apply flex flex-col gap-1 text-sm font-medium; }
   .field > :is(input, select) { @apply min-h-11 rounded-lg border border-line bg-white px-3 text-base font-normal; }

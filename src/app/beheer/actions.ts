@@ -28,13 +28,12 @@ function syncLater(companyId: string) {
 export async function addEmployee(form: FormData) {
   const { db, me } = await requireAdmin();
   const name = text(form, "name");
-  const email = text(form, "email");
-  if (!name || (email && !EMAIL.test(email))) back("/beheer/medewerkers", { fout: "invalid_input" });
+  if (!name) back("/beheer/medewerkers", { fout: "invalid_input" });
   const { data, error } = await db.from("employees")
-    .insert({ company_id: me.company_id, name, email: email || null, role: form.get("admin") ? "admin" : "employee" })
+    .insert({ company_id: me.company_id, name })
     .select("id").single();
   if (error) return back("/beheer/medewerkers", { fout: dbCode(error) });
-  back(`/beheer/medewerkers/${data.id}`, { ok: "Toegevoegd. Maak hieronder een uitnodigingslink." });
+  back(`/beheer/medewerkers/${data.id}`, { ok: `${name} is toegevoegd. Stuur nu een uitnodiging.` });
 }
 
 export async function updateEmployee(id: string, form: FormData) {
@@ -122,6 +121,12 @@ export async function addTag(storeId: string, form: FormData) {
   if (uid.length !== 14) back("/beheer/winkels", { fout: "invalid_input" });
   const { error } = await db.from("tags").insert({ store_id: storeId, uid });
   back("/beheer/winkels", error ? { fout: dbCode(error) } : { ok: "Tag gekoppeld." });
+}
+
+export async function saveTagRequired(form: FormData) {
+  const { db, me } = await requireAdmin();
+  const { error } = await db.from("companies").update({ tag_required: Boolean(form.get("tag_required")) }).eq("id", me.company_id);
+  back("/beheer/winkels", error ? { fout: dbCode(error) } : { ok: "Instelling bewaard." });
 }
 
 export async function connectGoogle() {

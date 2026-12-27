@@ -60,13 +60,14 @@ export async function runNightly(db: Db) {
   };
   for (const connection of connected) {
     const id = connection.company_id;
-    jobs[`sheet ${id}`] = () => syncSheet(db, id);
     jobs[`backup ${id}`] = async () => {
       const result = await uploadBackup(connection, `backup ${today()}.json`, JSON.stringify(await createBackup(db, id)))
-        .then(() => ({ last_backup_at: new Date().toISOString() }), (cause) => ({ last_error: String(cause).slice(0, 500) }));
+        .then(() => ({ last_backup_at: new Date().toISOString(), last_error: null }), (cause) => ({ last_error: String(cause).slice(0, 500) }));
       await db.from("google_connections").update(result).eq("company_id", id);
-      if ("last_error" in result) throw new Error(result.last_error);
+      if (result.last_error) throw new Error(result.last_error);
     };
+    // After the backup, which clears the last error when it succeeds.
+    jobs[`sheet ${id}`] = () => syncSheet(db, id);
   }
   const failed: string[] = [];
   for (const [name, job] of Object.entries(jobs)) {

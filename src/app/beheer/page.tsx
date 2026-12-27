@@ -22,10 +22,10 @@ export default async function Overview() {
   ].sort((a, b) => b.day.localeCompare(a.day));
 
   return (
-    <Shell name={me.name} admin wide>
+    <Shell name={me.name} admin>
       <h1>Nu aan het werk</h1>
       {running.length ? (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {running.map((s) => (
             <li key={s.startEventId} className="panel">
               <p className="text-lg font-semibold">{name.get(s.employeeId)}</p>

@@ -6,6 +6,7 @@ Shop staff clock in by tapping an NFC tag with their phone. Next.js on Vercel, S
 
 - **Events are append-only.** The database refuses updates and deletes, also for the server key. A correction is a new event with `replaces_id`; cancelling is the same with `voided`. Shifts and totals are calculated in `src/lib/shifts.ts`.
 - **A tap** opens `/t?e=…&c=…`. The server checks the signature (`src/lib/sdm.ts`), and the database only accepts a counter higher than the last one. That opens a two-minute window for one action.
+- **Without a tag**, employees clock with buttons in the app. The boss can require the tag on the Instellingen page. Each event records which way was used.
 - **Login** is e-mail and password. The boss makes an invite link, and the employee picks a password with it. A new link also resets a forgotten password. "Telefoon kwijt" on the employee page signs out all devices.
 - **Row-level security** filters every table by company. The schema and all rules are in `supabase/migrations`.
 - **Every night at 22:00** (`src/lib/nightly.ts`): mail people who are still clocked in, retry the Google Sheet and add a backup to each connected Drive.
