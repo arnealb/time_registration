@@ -31,9 +31,9 @@ export async function sendReminders(db: Db, send: SendMail = sendMail) {
   let sent = 0;
   const failures: string[] = [];
   for (const shift of open) {
-    const { data: employee } = await db.from("employees").select("name, email, active").eq("id", shift.employeeId).single();
+    const { data: employee } = await db.from("employees").select("name, email, active, companies(active)").eq("id", shift.employeeId).single();
     const { data: earlier } = await db.from("reminders").select("start_event_id").eq("start_event_id", shift.startEventId).maybeSingle();
-    if (!employee?.email || !employee.active || earlier) continue;
+    if (!employee?.email || !employee.active || !employee.companies?.active || earlier) continue;
     try {
       await send(employee.email, "Ben je vergeten uit te klokken?",
         `Dag ${employee.name}\n\nJe bent om ${timeOf(shift.start)} gestart en nog niet uitgeklokt. Ben je al klaar met werken? Laat dan aan je beheerder weten hoe laat je gestopt bent.\n\nJe uren: ${appUrl()}/uren`,

@@ -8,11 +8,6 @@ if (!company || !store || !admin) {
   process.exit(1);
 }
 const db = serviceClient();
-const must = <T>({ data, error }: { data: T; error: { message: string } | null }): NonNullable<T> => {
-  if (error || !data) throw new Error(error?.message ?? "No data");
-  return data;
-};
-const { id: company_id } = must(await db.from("companies").insert({ name: company }).select("id").single());
-must(await db.from("stores").insert({ company_id, name: store }).select("id").single());
-const { id } = must(await db.from("employees").insert({ company_id, name: admin, role: "admin" }).select("id").single());
+const { data: id, error } = await db.rpc("create_company", { p_name: company, p_store: store, p_boss: admin });
+if (error) throw new Error(error.message);
 console.log(`Invite link for ${admin} (works once, 7 days):\n${await createInvite(db, id)}`);

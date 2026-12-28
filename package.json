@@ -19,7 +19,8 @@
     "invite": "tsx --env-file=.env.local scripts/invite.ts",
     "tap": "tsx --env-file=.env.local scripts/tap.ts",
     "backup": "tsx --env-file=.env.local scripts/backup.ts backup",
-    "restore": "tsx --env-file=.env.local scripts/backup.ts restore"
+    "restore": "tsx --env-file=.env.local scripts/backup.ts restore",
+    "platform-admin": "tsx --env-file=.env.local scripts/platform-admin.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -1,16 +1,15 @@
 "use client";
 import { useState, useTransition } from "react";
-import { inviteLink } from "@/app/beheer/actions";
 import { CopyLink } from "./copy-link";
 
-export function InviteButton({ employeeId }: { employeeId: string }) {
+export function InviteButton({ create }: { create: () => Promise<string | null> }) {
   const [link, setLink] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-col gap-3">
       <button className="btn self-start" disabled={pending} onClick={() => start(async () => {
-        const result = await inviteLink(employeeId).catch(() => null);
+        const result = await create().catch(() => null);
         setLink(result);
         setFailed(!result);
       })}>Maak uitnodigingslink</button>

@@ -11,7 +11,7 @@ import { loadPeriod, type EventRow } from "@/lib/queries";
 import { readPeriod, weeksIn } from "@/lib/period";
 import { plannedFor, totalsOf } from "@/lib/shifts";
 import { addDays, dayOf, formatDate, mondayOf, timeOf, today, WEEKDAYS } from "@/lib/time";
-import { recordEvent, saveRoster, signOutDevices, updateEmployee } from "../../actions";
+import { inviteLink, recordEvent, saveRoster, signOutDevices, updateEmployee } from "../../actions";
 
 export const metadata: Metadata = { title: "Medewerker" };
 type Store = { id: string; name: string };
@@ -59,7 +59,7 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
         <section className="panel flex flex-col gap-3">
           <h2>Uitnodigen</h2>
           <p className="text-sm text-muted">Met de link kiest {employee.name} zelf een e-mailadres en wachtwoord.</p>
-          {employee.active ? <InviteButton employeeId={id} /> : <p className="text-muted">Deze medewerker is niet actief.</p>}
+          {employee.active ? <InviteButton create={inviteLink.bind(null, id)} /> : <p className="text-muted">Deze medewerker is niet actief.</p>}
         </section>
       )}
       <PeriodNav period={range} path={`/beheer/medewerkers/${id}`} />
@@ -147,7 +147,7 @@ export default async function Employee({ params, searchParams }: PageProps<"/beh
         {employee.user_id && employee.active && (
           <div className="flex flex-col gap-3 border-t border-line pt-4">
             <p className="text-sm">Wachtwoord vergeten? Stuur een nieuwe link om er een te kiezen.</p>
-            <InviteButton employeeId={id} />
+            <InviteButton create={inviteLink.bind(null, id)} />
           </div>
         )}
             {employee.user_id && (

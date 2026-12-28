@@ -195,6 +195,36 @@ describe("access", () => {
   });
 });
 
+describe("platform", () => {
+  it("creates a company at once and shows only counts and bosses", async () => {
+    const boss = must(await service.rpc("create_company", { p_name: "C", p_store: "Een", p_boss: "Baas C" }));
+    expect((await service.rpc("create_company", { p_name: "Half", p_store: " ", p_boss: "x" })).error).not.toBeNull();
+    const list = must(await service.rpc("platform_overview"));
+    expect(list.find((c) => c.name === "Half")).toBeUndefined();
+    expect(list.find((c) => c.name === "C")).toMatchObject({ employees: 1, stores: 1, last_clock: null, bosses: [{ id: boss, joined: false }] });
+  });
+  it("is closed to bosses and employees", async () => {
+    for (const { db, userId } of [a.admin, a.jan]) {
+      expect((await db.rpc("platform_overview")).error).not.toBeNull();
+      expect((await db.rpc("create_company", { p_name: "x", p_store: "x", p_boss: "x" })).error).not.toBeNull();
+      expect((await db.from("platform_admins").insert({ user_id: userId })).error).not.toBeNull();
+    }
+    expect((await a.admin.db.from("companies").update({ active: false } as never).eq("id", a.company)).error).not.toBeNull();
+  });
+  it("shuts out everyone of a stopped company and keeps the records", async () => {
+    const d = await shop("D");
+    const start = () => d.jan.db.rpc("clock_in_app", { p_type: "start", p_store: d.store });
+    must(await start());
+    await service.from("companies").update({ active: false }).eq("id", d.company);
+    expect((await d.jan.db.rpc("clock_in_app", { p_type: "stop" })).error?.message).toBe("not_an_employee");
+    expect(must(await d.admin.db.from("event_log").select("id"))).toEqual([]);
+    expect(must(await d.admin.db.from("employees").select("id"))).toEqual([]);
+    expect(must(await service.from("events").select("id").eq("company_id", d.company))).toHaveLength(1);
+    await service.from("companies").update({ active: true }).eq("id", d.company);
+    expect((await d.jan.db.rpc("clock_in_app", { p_type: "stop" })).error).toBeNull();
+  });
+});
+
 describe("jobs", () => {
   it("sends each event to the sheet once and retries after a failure", async () => {
     expect(await syncSheet(service, a.company, async () => { throw new Error("not connected"); })).toBe(0);

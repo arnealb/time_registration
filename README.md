@@ -8,6 +8,7 @@ Shop staff clock in by tapping an NFC tag with their phone. Next.js on Vercel, S
 - **A tap** opens `/t?e=…&c=…`. The server checks the signature (`src/lib/sdm.ts`), and the database only accepts a counter higher than the last one. That opens a two-minute window for one action.
 - **Without a tag**, employees clock with buttons in the app. The boss can require the tag on the Instellingen page. Each event records which way was used.
 - **Login** is e-mail and password. The boss makes an invite link, and the employee picks a password with it. A new link also resets a forgotten password. "Telefoon kwijt" on the employee page signs out all devices.
+- **The platform owner** sees all companies on `/platform`: counts and contact persons, never hours. New companies and stopping a company happen there. Give an account access with `npm run platform-admin -- <e-mail>`.
 - **Row-level security** filters every table by company. The schema and all rules are in `supabase/migrations`.
 - **Every night at 22:00** (`src/lib/nightly.ts`): mail people who are still clocked in, retry the Google Sheet and add a backup to each connected Drive.
 

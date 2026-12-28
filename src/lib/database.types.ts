@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "companies": {
                   Row: {
-                    "created_at": string,"id": string,"name": string,"tag_required": boolean
+                    "active": boolean,"created_at": string,"id": string,"name": string,"tag_required": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string,"tag_required"?: boolean
+                    "active"?: boolean,"created_at"?: string,"id"?: string,"name": string,"tag_required"?: boolean
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string,"tag_required"?: boolean
+                    "active"?: boolean,"created_at"?: string,"id"?: string,"name"?: string,"tag_required"?: boolean
                   }
                   Relationships: [
                     
@@ -146,6 +146,20 @@ isOneToOne: false
       referencedRelation: "employees"
       referencedColumns: ["id"]
     }
+                  ]
+                },"platform_admins": {
+                  Row: {
+                    "created_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"reminders": {
                   Row: {
@@ -359,8 +373,16 @@ isOneToOne: false
 "clock_in_app":
 { Args: { "p_store"?: string,"p_type": Database["public"]['Enums']["event_type"] }; Returns: string
                            },
+"create_company":
+{ Args: { "p_boss": string,"p_name": string,"p_store": string }; Returns: string
+                           },
 "my_clock_state":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"platform_overview":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "active": boolean,"bosses": Json,"created_at": string,"employees": number,"google_connected": boolean,"google_failing": boolean,"id": string,"last_clock": string,"name": string,"stores": number
+            }[]
                            },
 "register_tap":
 { Args: { "p_counter": number,"p_tag_uid": string,"p_test_store"?: string,"p_user": string }; Returns: string

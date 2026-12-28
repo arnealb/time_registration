@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions";
+import { isPlatformAdmin } from "@/lib/auth";
 import { errorText } from "@/lib/labels";
 import { addDays, formatDate } from "@/lib/time";
 
-export function Shell({ name, admin, children }: { name: string; admin: boolean; children: React.ReactNode }) {
+export async function Shell({ name, admin, children }: { name: string; admin: boolean; children: React.ReactNode }) {
   // Employees have a single screen, so they get no menu.
   const links = admin ? [["/beheer", "Overzicht"], ["/beheer/medewerkers", "Medewerkers"], ["/klok", "Klok"], ["/beheer/winkels", "Instellingen"]] : [];
+  if (admin && await isPlatformAdmin()) links.push(["/platform", "Platform"]);
   return (
     <div className={`mx-auto flex min-h-dvh flex-col gap-6 px-4 py-4 ${admin ? "max-w-xl" : "max-w-md"}`}>
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-line pb-2">
